@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from rest_framework.authtoken.models import TokenProxy
+from rest_framework.authtoken.models import Token, TokenProxy
 
 User = get_user_model()
 
@@ -46,3 +46,28 @@ class TokenAdmin(admin.ModelAdmin):
             return queryset.get(user=user)
         except (queryset.model.DoesNotExist, User.DoesNotExist, ValidationError, ValueError):
             return None
+
+
+@admin.register(Token)
+class TokenDeletePermissionAdmin(admin.ModelAdmin):
+    """
+    Deleting a user who has a token also requires `authtoken.delete_token`.
+
+    The admin checks delete permissions on the model the collector deletes,
+    which is the concrete `Token`, not the `TokenProxy` the admin shows
+    (#10148). Without a registered admin for `Token` the check was skipped.
+    This admin is not reachable from the admin index: it only exists so that
+    the check runs.
+    """
+
+    def has_module_permission(self, request):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return False
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
