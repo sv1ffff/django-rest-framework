@@ -254,6 +254,41 @@ It is also possible to create Tokens manually through the admin interface. In ca
 
     TokenAdmin.raw_id_fields = ['user']
 
+Deleting a user in the admin also deletes their token, if they have one. That
+deletion only requires `auth.delete_user`. Since 3.12.0 the token is not
+checked separately, so a staff user does not need `authtoken.delete_token` to
+delete a user who has a token. Before 3.12.0 the admin refused the deletion
+unless the user also held `authtoken.delete_token`.
+
+If you want the stricter behaviour, register an admin for the concrete `Token`
+model. Django checks `has_delete_permission()` on the model it collects for
+deletion, and the admin only registers `TokenProxy`, so an admin for `Token`
+is what brings the check back:
+
+`your_app/admin.py`:
+
+    from django.contrib import admin
+    from rest_framework.authtoken.models import Token
+
+
+    @admin.register(Token)
+    class TokenDeletePermissionAdmin(admin.ModelAdmin):
+        def has_module_permission(self, request):
+            return False
+
+        def has_view_permission(self, request, obj=None):
+            return False
+
+        def has_add_permission(self, request):
+            return False
+
+        def has_change_permission(self, request, obj=None):
+            return False
+
+`has_delete_permission()` is left at its default, which requires
+`authtoken.delete_token`. The admin hides itself from the index and cannot be
+opened, so the token admin you see is still the one mapped to the user.
+
 
 ##### Using Django manage.py command
 
